@@ -1,0 +1,111 @@
+:root {
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  color: #f7f8fa;
+  background: #aeb8c2;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-weight: 500;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  min-height: 100svh;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.diagnostics {
+  position: fixed;
+  z-index: 1;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  width: calc(100% - 20px);
+  max-width: 720px;
+  max-height: 48svh;
+  overflow: auto;
+  padding: 11px 13px;
+  transform: translateX(-50%);
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 12px;
+  background: rgb(17 25 33 / 88%);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diagnostics h1 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.diagnostics p {
+  margin: 3px 0 0;
+}
+
+.controls {
+  position: fixed;
+  z-index: 1;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: grid;
+  width: calc(100% - 20px);
+  max-width: 720px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.controls button {
+  min-height: 52px;
+  padding: 9px 5px;
+  border: 0;
+  border-radius: 12px;
+  background: #f0a36d;
+  color: #17212b;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.controls button:active {
+  background: #ffd0a8;
+}
+
+@media (max-width: 360px) {
+  .diagnostics {
+    font-size: 14px;
+  }
+
+  .controls {
+    gap: 5px;
+  }
+
+  .controls button {
+    font-size: 14px;
+  }
+}
