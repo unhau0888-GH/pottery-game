@@ -65,7 +65,7 @@ const app = document.querySelector('#app')
 app.innerHTML = `
   <canvas id="scene" aria-label="轉盤上的旋轉陶瓶"></canvas>
   <div id="pointer-marker" aria-hidden="true"></div>
-  <section class="diagnostics" aria-live="polite">
+  <section class="diagnostics compact" aria-live="polite">
     <h1>觸控與塑形效能實驗</h1>
     <div class="readouts">
       <p><strong>指標類型</strong><span id="pointer-type">尚未觸控</span></p>
@@ -77,12 +77,12 @@ app.innerHTML = `
       <p><strong>壁面相對手指的漂移</strong><span id="wall-distance">—</span></p>
       <p><strong>頁面捲動／縮放</strong><span id="viewport-state">—</span></p>
       <p><strong>更新模式</strong><span id="update-mode">B：就地更新</span></p>
-      <p><strong>目前 FPS</strong><span id="current-fps">計測中…</span></p>
+      <p class="keep"><strong>目前 FPS</strong><span id="current-fps">計測中…</span></p>
       <p><strong>最近 ${SETTINGS.fpsWindowSeconds} 秒平均／最低 FPS</strong><span id="recent-fps">計測中…</span></p>
-      <p><strong>最近 ${SETTINGS.updateSampleCount} 次更新平均</strong><span id="update-duration">尚無更新</span></p>
-      <p><strong>三角面數</strong><span id="triangle-count">—</span></p>
+      <p class="keep"><strong>最近 ${SETTINGS.updateSampleCount} 次更新平均</strong><span id="update-duration">尚無更新</span></p>
+      <p class="keep"><strong>三角面數</strong><span id="triangle-count">—</span></p>
       <p><strong>圓周／高度點數</strong><span id="geometry-resolution">—</span></p>
-      <p class="interaction-status"><strong>觸控狀態</strong><span id="interaction-status">等待單指拖曳</span></p>
+      <p class="interaction-status keep"><strong>觸控狀態</strong><span id="interaction-status">等待單指拖曳</span></p>
     </div>
     <p class="drag-summary"><strong>上一次拖曳摘要：</strong><span id="drag-summary">尚未拖曳</span></p>
   </section>
@@ -92,6 +92,7 @@ app.innerHTML = `
     <button id="shadow-button" type="button">陰影：開</button>
     <button id="mode-button" type="button">更新模式：B</button>
     <button id="reset-button" type="button">重設形狀</button>
+    <button id="diagnostics-button" type="button">診斷：收合</button>
   </nav>
 `
 
@@ -114,12 +115,21 @@ const triangleCountInfo = readout('triangle-count')
 const geometryResolutionInfo = readout('geometry-resolution')
 const interactionStatusInfo = readout('interaction-status')
 const dragSummaryInfo = readout('drag-summary')
+const diagnosticsPanel = document.querySelector('.diagnostics')
 const increaseButton = readout('increase-button')
 const decreaseButton = readout('decrease-button')
 const shadowButton = readout('shadow-button')
 const modeButton = readout('mode-button')
 const resetButton = readout('reset-button')
-const controls = [increaseButton, decreaseButton, shadowButton, modeButton, resetButton]
+const diagnosticsButton = readout('diagnostics-button')
+const controls = [
+  increaseButton,
+  decreaseButton,
+  shadowButton,
+  modeButton,
+  resetButton,
+  diagnosticsButton,
+]
 
 // 建立相機、光影、地面與持續旋轉的轉盤。
 const scene = new THREE.Scene()
@@ -760,6 +770,12 @@ resetButton.addEventListener('click', () => {
   dragDeltaInfo.textContent = '—'
   wallDistanceInfo.textContent = '—'
   interactionStatusInfo.textContent = '形狀已重設'
+})
+
+// 切換診斷面板顯示，並讓按鈕文字反映目前狀態。
+diagnosticsButton.addEventListener('click', () => {
+  const isCompact = diagnosticsPanel.classList.toggle('compact')
+  diagnosticsButton.textContent = isCompact ? '診斷：收合' : '診斷：展開'
 })
 
 function animate(now) {
