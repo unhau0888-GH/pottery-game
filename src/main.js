@@ -1,205 +1,287 @@
 import './style.css'
 import * as THREE from 'three'
 
-// 錄影實驗的可調設定
-const RECORDING_DURATION_SECONDS = 5
-const RECORDING_FRAME_RATE = 30
+// 效能實驗的集中設定區
+const SETTINGS = {
+  initialRadialSegments: 32,
+  initialProfilePoints: 24,
+  minRadialSegments: 8,
+  maxRadialSegments: 512,
+  minProfilePoints: 8,
+  maxProfilePoints: 512,
+  maxPixelRatio: 2,
+  statisticsWindowSeconds: 10,
+  fpsUpdateIntervalMilliseconds: 1000,
+  tableRadius: 1.65,
+  tableThickness: 0.16,
+  tableRadialSegments: 64,
+  shadowMapSize: 1024,
+  rotationRadiansPerSecond: 0.5,
+  cameraFieldOfView: 55,
+  cameraPosition: { x: 3, y: 3.5, z: 5.5 },
+  cameraLookAtHeight: 1.8,
+  profileControlPoints: [
+    [0.58, 0.01],
+    [0.68, 0.06],
+    [0.73, 0.2],
+    [0.85, 0.48],
+    [0.95, 0.82],
+    [0.91, 1.12],
+    [0.76, 1.42],
+    [0.52, 1.65],
+    [0.36, 1.78],
+    [0.32, 2.08],
+    [0.37, 2.16],
+    [0.48, 2.23],
+    [0.44, 2.28],
+  ],
+}
 
 const app = document.querySelector('#app')
 app.innerHTML = `
-  <canvas id="scene" aria-label="持續旋轉的立方體"></canvas>
+  <canvas id="scene" aria-label="轉盤上的旋轉陶瓶"></canvas>
   <section class="diagnostics" aria-live="polite">
-    <h1>錄影實驗診斷</h1>
+    <h1>效能實驗診斷</h1>
+    <p><strong>目前 FPS：</strong><span id="current-fps">計測中…</span></p>
+    <p><strong>最近 ${SETTINGS.statisticsWindowSeconds} 秒平均 FPS：</strong><span id="average-fps">計測中…</span></p>
+    <p><strong>最近 ${SETTINGS.statisticsWindowSeconds} 秒最低 FPS：</strong><span id="minimum-fps">計測中…</span></p>
+    <p><strong>陶瓶三角面數：</strong><span id="triangle-count"></span></p>
+    <p><strong>圓周分段／輪廓點數：</strong><span id="geometry-resolution"></span></p>
+    <p><strong>裝置像素比／實際像素比：</strong><span id="pixel-ratio"></span></p>
+    <p><strong>視窗尺寸：</strong><span id="viewport-size"></span></p>
     <p><strong>瀏覽器：</strong><span id="user-agent"></span></p>
-    <p><strong>MediaRecorder：</strong><span id="recorder-status"></span></p>
-    <p><strong>選用 mimeType：</strong><span id="mime-type"></span></p>
-    <p><strong>錄影檔案：</strong><span id="file-info">尚未錄影</span></p>
-    <p><strong>錯誤訊息：</strong><span id="error-info">無</span></p>
   </section>
-  <section class="controls">
-    <button id="record-button" type="button">錄 ${RECORDING_DURATION_SECONDS} 秒</button>
-    <div id="result" class="result" hidden>
-      <video id="recorded-video" controls playsinline></video>
-      <a id="download-link" download="recording.webm">下載影片</a>
-    </div>
-    <p id="unsupported-message" class="unsupported-message" role="alert" hidden>
-      此瀏覽器不支援錄影
-    </p>
-  </section>
+  <nav class="controls" aria-label="效能實驗控制">
+    <button id="increase-button" type="button">面數加倍</button>
+    <button id="decrease-button" type="button">面數減半</button>
+    <button id="shadow-button" type="button">陰影：開</button>
+  </nav>
 `
 
 const canvas = document.querySelector('#scene')
-const recordButton = document.querySelector('#record-button')
+const currentFpsInfo = document.querySelector('#current-fps')
+const averageFpsInfo = document.querySelector('#average-fps')
+const minimumFpsInfo = document.querySelector('#minimum-fps')
+const triangleCountInfo = document.querySelector('#triangle-count')
+const geometryResolutionInfo = document.querySelector('#geometry-resolution')
+const pixelRatioInfo = document.querySelector('#pixel-ratio')
+const viewportSizeInfo = document.querySelector('#viewport-size')
 const userAgentInfo = document.querySelector('#user-agent')
-const recorderStatus = document.querySelector('#recorder-status')
-const mimeTypeInfo = document.querySelector('#mime-type')
-const fileInfo = document.querySelector('#file-info')
-const errorInfo = document.querySelector('#error-info')
-const result = document.querySelector('#result')
-const recordedVideo = document.querySelector('#recorded-video')
-const downloadLink = document.querySelector('#download-link')
-const unsupportedMessage = document.querySelector('#unsupported-message')
+const increaseButton = document.querySelector('#increase-button')
+const decreaseButton = document.querySelector('#decrease-button')
+const shadowButton = document.querySelector('#shadow-button')
 
-// 初始化 Three.js 場景，讓畫布可直接提供給錄影 API。
+// 建立相機與光影，讓陶瓶和轉盤呈現接近遊戲的立體質感。
 const scene = new THREE.Scene()
-scene.background = new THREE.Color('#17202a')
+scene.background = new THREE.Color('#aeb8c2')
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100)
-camera.position.set(2.8, 2.4, 4.2)
-camera.lookAt(0, 0, 0)
+const camera = new THREE.PerspectiveCamera(
+  SETTINGS.cameraFieldOfView,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100,
+)
+camera.position.set(
+  SETTINGS.cameraPosition.x,
+  SETTINGS.cameraPosition.y,
+  SETTINGS.cameraPosition.z,
+)
+camera.lookAt(0, SETTINGS.cameraLookAtHeight, 0)
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFShadowMap
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x526070, 2))
-const keyLight = new THREE.DirectionalLight(0xffffff, 3)
-keyLight.position.set(3, 4, 5)
-scene.add(keyLight)
+const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x55515a, 2)
+scene.add(hemisphereLight)
 
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(1.6, 1.6, 1.6),
-  new THREE.MeshStandardMaterial({ color: '#f39c5a', roughness: 0.38, metalness: 0.08 }),
+const directionalLight = new THREE.DirectionalLight(0xffffff, 3)
+directionalLight.position.set(4, 7, 5)
+directionalLight.castShadow = true
+directionalLight.shadow.mapSize.set(SETTINGS.shadowMapSize, SETTINGS.shadowMapSize)
+directionalLight.shadow.camera.left = -4
+directionalLight.shadow.camera.right = 4
+directionalLight.shadow.camera.top = 4
+directionalLight.shadow.camera.bottom = -4
+directionalLight.shadow.camera.near = 0.5
+directionalLight.shadow.camera.far = 16
+directionalLight.shadow.bias = -0.0004
+scene.add(directionalLight)
+
+// 轉盤接收陶瓶投下的陰影，地面也接收整體陰影。
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: '#aeb8c2', roughness: 0.95 }),
 )
-scene.add(cube)
+floor.rotation.x = -Math.PI / 2
+floor.position.y = -0.015
+floor.receiveShadow = true
+scene.add(floor)
 
-function resizeScene() {
+const rotatingAssembly = new THREE.Group()
+scene.add(rotatingAssembly)
+
+const turntable = new THREE.Mesh(
+  new THREE.CylinderGeometry(
+    SETTINGS.tableRadius,
+    SETTINGS.tableRadius,
+    SETTINGS.tableThickness,
+    SETTINGS.tableRadialSegments,
+  ),
+  new THREE.MeshStandardMaterial({ color: '#53616c', roughness: 0.62, metalness: 0.12 }),
+)
+turntable.position.y = SETTINGS.tableThickness / 2
+turntable.receiveShadow = true
+rotatingAssembly.add(turntable)
+
+const potteryMaterial = new THREE.MeshStandardMaterial({
+  color: '#bd7048',
+  roughness: 0.32,
+  metalness: 0.02,
+})
+
+let radialSegments = SETTINGS.initialRadialSegments
+let profilePointCount = SETTINGS.initialProfilePoints
+let pottery
+let potteryTriangleCount = 0
+
+// 以平滑曲線取樣成輪廓，再繞中心旋轉生成陶瓶表面。
+function rebuildPottery() {
+  const controlPoints = SETTINGS.profileControlPoints.map(
+    ([radius, height]) => new THREE.Vector2(radius, height),
+  )
+  const profileCurve = new THREE.SplineCurve(controlPoints)
+  const profilePoints = profileCurve.getPoints(profilePointCount - 1)
+  const geometry = new THREE.LatheGeometry(profilePoints, radialSegments)
+  geometry.computeVertexNormals()
+
+  if (pottery) {
+    pottery.geometry.dispose()
+    pottery.geometry = geometry
+  } else {
+    pottery = new THREE.Mesh(geometry, potteryMaterial)
+    pottery.position.y = SETTINGS.tableThickness
+    pottery.castShadow = true
+    rotatingAssembly.add(pottery)
+  }
+
+  potteryTriangleCount = geometry.index.count / 3
+  updateGeometryDiagnostics()
+}
+
+// 顯示目前模型面數、分段設定與螢幕實際繪製尺寸。
+function updateGeometryDiagnostics() {
+  triangleCountInfo.textContent = potteryTriangleCount.toLocaleString()
+  geometryResolutionInfo.textContent = `${radialSegments}／${profilePointCount}`
+}
+
+function updateViewportDiagnostics() {
+  const devicePixelRatio = window.devicePixelRatio || 1
+  const actualPixelRatio = Math.min(devicePixelRatio, SETTINGS.maxPixelRatio)
+  renderer.setPixelRatio(actualPixelRatio)
+  renderer.setSize(window.innerWidth, window.innerHeight)
+
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
+  pixelRatioInfo.textContent = `${devicePixelRatio}／${renderer.getPixelRatio()}`
+  viewportSizeInfo.textContent = `${window.innerWidth} × ${window.innerHeight} CSS 像素`
 }
 
-window.addEventListener('resize', resizeScene)
-
-function animate() {
-  cube.rotation.x += 0.006
-  cube.rotation.y += 0.01
-  renderer.render(scene, camera)
-  requestAnimationFrame(animate)
-}
-
-animate()
-
-// 將瀏覽器錄影支援狀態呈現在診斷區。
+rebuildPottery()
+updateViewportDiagnostics()
 userAgentInfo.textContent = navigator.userAgent
-const mediaRecorderAvailable = typeof MediaRecorder !== 'undefined'
-recorderStatus.textContent = mediaRecorderAvailable ? '是' : '否'
 
-const supportedMimeTypes = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm']
-const selectedMimeType = mediaRecorderAvailable
-  ? supportedMimeTypes.find((type) => MediaRecorder.isTypeSupported(type)) || ''
-  : ''
+window.addEventListener('resize', updateViewportDiagnostics)
 
-mimeTypeInfo.textContent = selectedMimeType || '無'
+let frameCount = 0
+let currentFps = null
+let fpsSamples = []
+let fpsWindowStart = performance.now()
+let previousFrameTime = fpsWindowStart
+let fpsTimer
 
-if (!mediaRecorderAvailable || !selectedMimeType) {
-  recordButton.disabled = true
-  unsupportedMessage.hidden = false
-}
+function updateFpsDiagnostics() {
+  currentFpsInfo.textContent = currentFps === null ? '計測中…' : `${currentFps} FPS`
 
-let countdownTimer
-let recordingTimer
-let recordingStream
-let currentObjectUrl
-
-function showError(message) {
-  errorInfo.textContent = message
-}
-
-// 播放器無法解碼時，也將原因放入診斷資訊，方便截圖回報。
-recordedVideo.addEventListener('error', () => {
-  const mediaError = recordedVideo.error
-  showError(
-    mediaError
-      ? `影片無法播放（錯誤代碼 ${mediaError.code}）：${mediaError.message || '瀏覽器無法解碼此影片。'}`
-      : '影片無法播放。',
-  )
-})
-
-function stopRecordingStream() {
-  if (recordingStream) {
-    recordingStream.getTracks().forEach((track) => track.stop())
-    recordingStream = undefined
-  }
-}
-
-// 按下按鈕後錄製指定秒數，並建立可播放及下載的影片。
-recordButton.addEventListener('click', () => {
-  if (!selectedMimeType || typeof canvas.captureStream !== 'function') {
-    showError('此瀏覽器無法從畫布擷取錄影串流。')
+  if (fpsSamples.length === 0) {
+    averageFpsInfo.textContent = '計測中…'
+    minimumFpsInfo.textContent = '計測中…'
     return
   }
 
-  let recorder
-  const chunks = []
+  const average = fpsSamples.reduce((total, sample) => total + sample, 0) / fpsSamples.length
+  const samplePeriod = `${fpsSamples.length}/${SETTINGS.statisticsWindowSeconds} 秒`
+  averageFpsInfo.textContent = `${Math.round(average)} FPS（${samplePeriod}）`
+  minimumFpsInfo.textContent = `${Math.min(...fpsSamples)} FPS（${samplePeriod}）`
+}
 
-  try {
-    recordingStream = canvas.captureStream(RECORDING_FRAME_RATE)
-    recorder = new MediaRecorder(recordingStream, { mimeType: selectedMimeType })
-  } catch (error) {
-    stopRecordingStream()
-    showError(error instanceof Error ? error.message : String(error))
+function sampleFps() {
+  const now = performance.now()
+  const elapsedMilliseconds = now - fpsWindowStart
+  currentFps = Math.round((frameCount * 1000) / elapsedMilliseconds)
+  fpsSamples.push(currentFps)
+  if (fpsSamples.length > SETTINGS.statisticsWindowSeconds) fpsSamples.shift()
+
+  frameCount = 0
+  fpsWindowStart = now
+  updateFpsDiagnostics()
+}
+
+// 面數改變後重新開始 FPS 統計，避免不同設定的數據混在一起。
+function resetFpsStatistics() {
+  window.clearInterval(fpsTimer)
+  frameCount = 0
+  currentFps = null
+  fpsSamples = []
+  fpsWindowStart = performance.now()
+  updateFpsDiagnostics()
+  fpsTimer = window.setInterval(sampleFps, SETTINGS.fpsUpdateIntervalMilliseconds)
+}
+
+function animate(now) {
+  requestAnimationFrame(animate)
+  const deltaSeconds = Math.min((now - previousFrameTime) / 1000, 0.1)
+  previousFrameTime = now
+  rotatingAssembly.rotation.y += deltaSeconds * SETTINGS.rotationRadiansPerSecond
+  renderer.render(scene, camera)
+  frameCount += 1
+}
+
+// 按鈕同步調整圓周分段與輪廓取樣點，並重建陶瓶幾何。
+function changeResolution(direction) {
+  const nextRadialSegments =
+    direction > 0
+      ? Math.min(SETTINGS.maxRadialSegments, radialSegments * 2)
+      : Math.max(SETTINGS.minRadialSegments, Math.floor(radialSegments / 2))
+  const nextProfilePointCount =
+    direction > 0
+      ? Math.min(SETTINGS.maxProfilePoints, profilePointCount * 2)
+      : Math.max(SETTINGS.minProfilePoints, Math.floor(profilePointCount / 2))
+
+  if (
+    nextRadialSegments === radialSegments &&
+    nextProfilePointCount === profilePointCount
+  ) {
     return
   }
 
-  result.hidden = true
-  unsupportedMessage.hidden = true
-  fileInfo.textContent = '錄影中…'
-  errorInfo.textContent = '無'
-  recordButton.disabled = true
-  const endTime = Date.now() + RECORDING_DURATION_SECONDS * 1000
+  radialSegments = nextRadialSegments
+  profilePointCount = nextProfilePointCount
+  rebuildPottery()
+  resetFpsStatistics()
+}
 
-  const updateCountdown = () => {
-    const secondsLeft = Math.max(0, Math.ceil((endTime - Date.now()) / 1000))
-    recordButton.textContent = `錄影中 ${secondsLeft} 秒`
-  }
+increaseButton.addEventListener('click', () => changeResolution(1))
+decreaseButton.addEventListener('click', () => changeResolution(-1))
 
-  updateCountdown()
-  countdownTimer = window.setInterval(updateCountdown, 100)
-
-  recorder.addEventListener('dataavailable', (event) => {
-    if (event.data.size > 0) chunks.push(event.data)
-  })
-
-  recorder.addEventListener('error', (event) => {
-    showError(event.error?.message || '錄影時發生未明錯誤。')
-  })
-
-  recorder.addEventListener('stop', () => {
-    window.clearInterval(countdownTimer)
-    window.clearTimeout(recordingTimer)
-    stopRecordingStream()
-    recordButton.disabled = false
-    recordButton.textContent = `錄 ${RECORDING_DURATION_SECONDS} 秒`
-
-    if (chunks.length === 0) {
-      fileInfo.textContent = '未產生影片檔案'
-      if (errorInfo.textContent === '無') showError('錄影未產生任何資料。')
-      return
-    }
-
-    const blob = new Blob(chunks, { type: recorder.mimeType || selectedMimeType })
-    const fileType = blob.type || selectedMimeType
-    const extension = fileType.includes('mp4') ? 'mp4' : 'webm'
-    if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl)
-    currentObjectUrl = URL.createObjectURL(blob)
-
-    recordedVideo.src = currentObjectUrl
-    downloadLink.href = currentObjectUrl
-    downloadLink.download = `recording.${extension}`
-    fileInfo.textContent = `${(blob.size / 1024).toFixed(1)} KB，${fileType}`
-    result.hidden = false
-  })
-
-  try {
-    recorder.start()
-    recordingTimer = window.setTimeout(() => recorder.stop(), RECORDING_DURATION_SECONDS * 1000)
-  } catch (error) {
-    window.clearInterval(countdownTimer)
-    stopRecordingStream()
-    recordButton.disabled = false
-    recordButton.textContent = `錄 ${RECORDING_DURATION_SECONDS} 秒`
-    fileInfo.textContent = '尚未錄影'
-    showError(error instanceof Error ? error.message : String(error))
-  }
+// 陰影開關會同步控制方向光與 Three.js 的陰影繪製。
+let shadowsEnabled = true
+shadowButton.addEventListener('click', () => {
+  shadowsEnabled = !shadowsEnabled
+  directionalLight.castShadow = shadowsEnabled
+  renderer.shadowMap.enabled = shadowsEnabled
+  shadowButton.textContent = shadowsEnabled ? '陰影：開' : '陰影：關'
 })
+
+resetFpsStatistics()
+requestAnimationFrame(animate)

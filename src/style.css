@@ -1,7 +1,7 @@
 :root {
   font-family: system-ui, 'Segoe UI', sans-serif;
   color: #f7f8fa;
-  background: #17202a;
+  background: #aeb8c2;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -38,15 +38,17 @@ body,
 .diagnostics {
   position: fixed;
   z-index: 1;
-  top: max(10px, env(safe-area-inset-top));
-  left: 10px;
-  right: 10px;
-  max-height: 43svh;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  width: calc(100% - 20px);
+  max-width: 720px;
+  max-height: 48svh;
   overflow: auto;
-  padding: 12px 14px;
-  border: 1px solid rgb(255 255 255 / 24%);
+  padding: 11px 13px;
+  transform: translateX(-50%);
+  border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 12px;
-  background: rgb(10 16 24 / 88%);
+  background: rgb(17 25 33 / 88%);
   color: #fff;
   font-size: 15px;
   line-height: 1.4;
@@ -54,102 +56,56 @@ body,
 }
 
 .diagnostics h1 {
-  margin: 0 0 7px;
+  margin: 0 0 6px;
   font-size: 19px;
   line-height: 1.3;
 }
 
 .diagnostics p {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
 }
 
 .controls {
   position: fixed;
   z-index: 1;
-  right: 12px;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  left: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: grid;
+  width: calc(100% - 20px);
+  max-width: 720px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  transform: translateX(-50%);
 }
 
-#record-button,
-.result a {
+.controls button {
   min-height: 52px;
-  padding: 12px 22px;
+  padding: 9px 5px;
   border: 0;
-  border-radius: 14px;
-  background: #f39c5a;
-  color: #17202a;
+  border-radius: 12px;
+  background: #f0a36d;
+  color: #17212b;
   font: inherit;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 750;
-  text-align: center;
-  text-decoration: none;
+  white-space: nowrap;
   touch-action: manipulation;
 }
 
-#record-button {
-  min-width: 180px;
+.controls button:active {
+  background: #ffd0a8;
 }
 
-#record-button:disabled {
-  background: #b7bdc5;
-  color: #343a40;
-}
-
-.result {
-  display: flex;
-  width: min(100%, 430px);
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: 14px;
-  background: rgb(10 16 24 / 90%);
-}
-
-.result[hidden],
-.unsupported-message[hidden] {
-  display: none;
-}
-
-.result video {
-  display: block;
-  width: 100%;
-  max-height: 25svh;
-  border-radius: 8px;
-  background: #000;
-}
-
-.result a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  padding: 8px 18px;
-  font-size: 17px;
-}
-
-.unsupported-message {
-  margin: 0;
-  padding: 11px 14px;
-  border-radius: 10px;
-  background: #702b2b;
-  color: #fff;
-  font-size: 17px;
-  text-align: center;
-}
-
-@media (max-height: 700px) {
+@media (max-width: 360px) {
   .diagnostics {
-    max-height: 38svh;
     font-size: 14px;
   }
 
-  .diagnostics h1 {
-    font-size: 17px;
+  .controls {
+    gap: 5px;
+  }
+
+  .controls button {
+    font-size: 14px;
   }
 }

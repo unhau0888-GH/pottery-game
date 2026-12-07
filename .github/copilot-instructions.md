@@ -23,7 +23,7 @@
 - 陶胚永遠是旋轉對稱的：用「高度對應半徑」的輪廓繞轉盤中心轉一圈形成。
 - 第一版不做：目標輪廓、評分、關卡、帳號、排行榜、非對稱造型、多種場景與工具。
 - 目標是手機瀏覽器，效能與觸控以手機為準。
-- 測試手機：iPhone 16（以 Safari 為準）、Samsung Galaxy A55（Chrome）。
+- 測試手機：OPPO A72（較舊機型，效能底線）、Samsung Galaxy A55（Chrome）、iPhone 16（以 Safari 為準）。
 - 技術（暫定，任務 1.4 才鎖定）：Three.js + Vite + JavaScript（不用 TypeScript），部署於 GitHub Pages。不要自行換成其他框架。
 
 ## 出錯時
