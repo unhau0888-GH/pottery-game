@@ -54,3 +54,18 @@ body,
   white-space: normal;
   pointer-events: none;
 }
+
+#reset-button {
+  position: fixed;
+  z-index: 2;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(25 25 25 / 78%);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  touch-action: none;
+}

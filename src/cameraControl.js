@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { SETTINGS } from './settings.js'
 
 // 以兩指中點或滑鼠左鍵拖曳控制相機；不處理捏合縮放或單指觸控。
-export function createCameraControl(camera, canvas) {
+export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => false) {
   const target = new THREE.Vector3(0, SETTINGS.cameraTargetHeight, 0)
   const touchPointers = new Map()
   let azimuth = 0
@@ -94,6 +94,9 @@ export function createCameraControl(camera, canvas) {
     }
 
     if (event.pointerType === 'mouse' && event.button === 0) {
+      if (shouldIgnoreMouse(event)) {
+        return
+      }
       activeMousePointerId = event.pointerId
       mousePosition = { x: event.clientX, y: event.clientY }
       canvas.setPointerCapture(event.pointerId)

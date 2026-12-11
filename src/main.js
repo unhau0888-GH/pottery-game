@@ -2,6 +2,7 @@ import './style.css'
 import { createCameraControl } from './cameraControl.js'
 import { createPottery } from './pottery.js'
 import { createScene } from './scene.js'
+import { createShaping } from './shaping.js'
 import { SETTINGS } from './settings.js'
 
 // 主程式負責組裝場景、更新除錯文字與執行動畫迴圈。
@@ -11,15 +12,26 @@ if (!app) {
 }
 
 if (SETTINGS.showDebugInfo) {
-  app.innerHTML = '<div id="debug-info" aria-live="off"></div>'
+  app.innerHTML = '<div id="debug-info" aria-live="off"></div><button id="reset-button" type="button">重設</button>'
 }
 
 const { scene, camera, renderer, turntable, resize: resizeScene } = createScene(app)
-const { mesh: pottery, triangleCount } = createPottery()
-turntable.add(pottery)
+const pottery = createPottery()
+turntable.add(pottery.mesh)
 
-const cameraControl = createCameraControl(camera, renderer.domElement)
+const shaping = createShaping(camera, renderer.domElement, turntable, pottery)
+const cameraControl = createCameraControl(
+  camera,
+  renderer.domElement,
+  shaping.hitsClay,
+)
 const debugInfo = document.querySelector('#debug-info')
+const resetButton = document.querySelector('#reset-button')
+
+if (resetButton) {
+  resetButton.addEventListener('pointerdown', (event) => event.stopPropagation())
+  resetButton.addEventListener('click', () => pottery.reset())
+}
 
 function resize() {
   resizeScene()
@@ -30,6 +42,7 @@ window.addEventListener('resize', resize)
 resize()
 
 const fpsSamples = []
+const updateSamples = []
 let fpsFrameCount = 0
 let fpsSampleStart = performance.now()
 let fpsSummary = '計測中'
@@ -82,6 +95,13 @@ function animate(now) {
   const deltaSeconds = (now - previousFrameTime) / 1000
   previousFrameTime = now
   turntable.rotation.y += SETTINGS.wheelRotationSpeed * deltaSeconds
+  const updateMilliseconds = shaping.update()
+  if (updateMilliseconds !== null) {
+    updateSamples.push(updateMilliseconds)
+    if (updateSamples.length > SETTINGS.updateSampleCount) {
+      updateSamples.shift()
+    }
+  }
   renderer.render(scene, camera)
 
   fpsFrameCount += 1
@@ -89,13 +109,29 @@ function animate(now) {
 
   if (debugInfo) {
     const cameraState = cameraControl.getDebugState()
-    const debugText = [
+    const debugLines = [
       `FPS 平均/最低 ${fpsSummary}`,
-      `三角面 ${triangleCount}`,
+      `三角面 ${pottery.triangleCount}`,
       `方位 ${Math.round(cameraState.azimuthDegrees)}°`,
       `仰角 ${Math.round(cameraState.elevationDegrees)}°`,
       `手指 ${cameraState.fingerCount}`,
-    ].join('　·　')
+      `高度 ${pottery.getHeight().toFixed(2)}`,
+      `體積 ${pottery.getVolume().toFixed(4)}`,
+      `更新平均 ${(
+        updateSamples.length === 0
+          ? 0
+          : updateSamples.reduce((total, sample) => total + sample, 0) / updateSamples.length
+      ).toFixed(2)} ms`,
+    ]
+    const pressDebug = shaping.getPressDebugState()
+    if (pressDebug) {
+      debugLines.push(
+        `被壓面高度 ${pressDebug.planeHeight.toFixed(2)}`,
+        `ρ ${pressDebug.rho.toFixed(3)}`,
+        `已壓量 Δeff ${pressDebug.deltaEff.toFixed(3)}`,
+      )
+    }
+    const debugText = debugLines.join('　·　')
     if (debugInfo.textContent !== debugText) {
       debugInfo.textContent = debugText
     }
