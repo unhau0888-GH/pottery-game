@@ -98,14 +98,6 @@ export function createPottery() {
     updateGeometry()
   }
 
-  // 依指定高度更新輪廓；用於按下頂面時依比例縮小並保持土量。
-  function setShape(nextRadii, nextHeight) {
-    radii.splice(0, radii.length, ...nextRadii)
-    height = nextHeight
-    clayVolume = height * calculateK(radii)
-    updateGeometry()
-  }
-
   // 依目前高度在線性輪廓中插值，取得接觸位置的半徑。
   function getRadiusAtHeight(localHeight) {
     const position = THREE.MathUtils.clamp(localHeight / height, 0, 1)
@@ -123,7 +115,6 @@ export function createPottery() {
     mesh,
     triangleCount,
     setRadii,
-    setShape,
     getRadii: () => radii.slice(),
     getHeight: () => height,
     getVolume: () => clayVolume,

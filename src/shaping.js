@@ -10,7 +10,6 @@ export function createShaping(camera, canvas, turntable, pottery) {
   const planeOrigin = new THREE.Vector3()
   const operationPlane = new THREE.Plane()
   const planeIntersection = new THREE.Vector3()
-  const cameraTarget = new THREE.Vector3(0, SETTINGS.cameraTargetHeight, 0)
   const touchPointerIds = new Set()
   // 預先配置下壓計算需要的輪廓緩衝區，避免每幀建立新陣列。
   const baseRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
@@ -402,7 +401,6 @@ export function createShaping(camera, canvas, turntable, pottery) {
   return {
     update,
     hitsClay,
-    getLastUpdateMilliseconds: () => lastUpdateMilliseconds,
     getPressDebugState: () => drag && drag.mode === 'press'
       ? {
           planeHeight: drag.pressPlaneY0 - drag.pressDeltaEff,
