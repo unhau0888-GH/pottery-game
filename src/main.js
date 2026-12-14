@@ -123,6 +123,23 @@ function animate(now) {
           : updateSamples.reduce((total, sample) => total + sample, 0) / updateSamples.length
       ).toFixed(2)} ms`,
     ]
+    const pointerHitDebug = shaping.getPointerHitDebugState()
+    if (pointerHitDebug) {
+      const lastHitLabel = pointerHitDebug.hit === null
+        ? '尚無'
+        : pointerHitDebug.hit
+          ? '命中'
+          : '未命中'
+      debugLines.push(
+        `側面推擠診斷 最近按下 ${lastHitLabel}（命中 ${pointerHitDebug.hitCount}、未命中 ${pointerHitDebug.missCount}）`,
+      )
+    }
+    const sideDebug = shaping.getSideDebugState()
+    if (sideDebug) {
+      debugLines.push(
+        `d0 ${sideDebug.d0.toFixed(3)} · r0 ${sideDebug.r0.toFixed(3)} · lateral ${sideDebug.lateral.toFixed(3)} · fingerLateral ${sideDebug.fingerLateral.toFixed(3)} · fingerHeight ${sideDebug.fingerHeight.toFixed(3)} · 該高度半徑 ${sideDebug.radiusAtFingerHeight.toFixed(3)} · 本幀變形 ${sideDebug.changed} · started ${sideDebug.started}`,
+      )
+    }
     const pressDebug = shaping.getPressDebugState()
     if (pressDebug) {
       debugLines.push(

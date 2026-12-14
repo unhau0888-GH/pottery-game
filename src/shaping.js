@@ -19,6 +19,15 @@ export function createShaping(camera, canvas, turntable, pottery) {
   const profilePointCount = SETTINGS.claySideProfilePointCount + 2
   let drag = null
   let lastUpdateMilliseconds = 0
+  // 以下資訊只供診斷側面推擠原因，確認問題後會移除，不參與塑形判斷。
+  const sideDebugRaycaster = SETTINGS.showDebugInfo ? new THREE.Raycaster() : null
+  const sideDebugNdc = SETTINGS.showDebugInfo ? new THREE.Vector2() : null
+  const sideDebugPlaneIntersection = SETTINGS.showDebugInfo ? new THREE.Vector3() : null
+  const sideDebugPlaneOffset = SETTINGS.showDebugInfo ? new THREE.Vector3() : null
+  let sideDebugChanged = false
+  let lastPointerHit = null
+  let pointerHitCount = 0
+  let pointerMissCount = 0
 
   function setRayFromEvent(event) {
     const bounds = canvas.getBoundingClientRect()
@@ -45,6 +54,82 @@ export function createShaping(camera, canvas, turntable, pottery) {
 
   function hitsClay(event) {
     return findClayIntersection(event) !== null
+  }
+
+  function handleDiagnosticPointerDown(event) {
+    const isSingleTouch = event.pointerType === 'touch' && touchPointerIds.size === 1
+    const isLeftMouse = event.pointerType === 'mouse' && event.button === 0
+    if ((!isSingleTouch && !isLeftMouse) || !SETTINGS.showDebugInfo) {
+      return
+    }
+
+    lastPointerHit = hitsClay(event)
+    if (lastPointerHit) {
+      pointerHitCount += 1
+    } else {
+      pointerMissCount += 1
+    }
+  }
+
+  function getPointerHitDebugState() {
+    if (!SETTINGS.showDebugInfo) {
+      return null
+    }
+
+    return {
+      hit: lastPointerHit,
+      hitCount: pointerHitCount,
+      missCount: pointerMissCount,
+    }
+  }
+
+  function getSideDebugState() {
+    if (!SETTINGS.showDebugInfo || !drag || drag.mode !== 'side') {
+      return null
+    }
+
+    const bounds = canvas.getBoundingClientRect()
+    if (bounds.width === 0 || bounds.height === 0) {
+      return null
+    }
+
+    sideDebugNdc.set(
+      ((drag.currentX - bounds.left) / bounds.width) * 2 - 1,
+      -((drag.currentY - bounds.top) / bounds.height) * 2 + 1,
+    )
+    sideDebugRaycaster.setFromCamera(sideDebugNdc, camera)
+    if (
+      !sideDebugRaycaster.ray.intersectPlane(
+        operationPlane,
+        sideDebugPlaneIntersection,
+      )
+    ) {
+      return null
+    }
+
+    const lateral = Math.abs(
+      sideDebugPlaneOffset
+        .copy(sideDebugPlaneIntersection)
+        .sub(planeOrigin)
+        .dot(planeHorizontal),
+    )
+    const worldY = sideDebugPlaneIntersection.y
+    const fingerLateral = Math.max(
+      SETTINGS.minClayRadius,
+      drag.r0 + (lateral - drag.d0),
+    )
+    const fingerHeight = drag.h0 + (worldY - drag.yPlane0)
+
+    return {
+      d0: drag.d0,
+      r0: drag.r0,
+      lateral,
+      fingerLateral,
+      fingerHeight,
+      radiusAtFingerHeight: pottery.getRadiusAtHeight(fingerHeight),
+      changed: sideDebugChanged,
+      started: drag.started,
+    }
   }
 
   function getPlanePosition(ray) {
@@ -183,6 +268,9 @@ export function createShaping(camera, canvas, turntable, pottery) {
   }
 
   function update() {
+    if (SETTINGS.showDebugInfo && drag && drag.mode === 'side') {
+      sideDebugChanged = false
+    }
     if (!drag) {
       return null
     }
@@ -216,6 +304,9 @@ export function createShaping(camera, canvas, turntable, pottery) {
     const changed = drag.mode === 'press'
       ? updateHorizontalCompression(currentPlanePosition)
       : updateSidePush(currentPlanePosition)
+    if (SETTINGS.showDebugInfo && drag.mode === 'side') {
+      sideDebugChanged = changed
+    }
     drag.lastProcessedX = drag.currentX
     drag.lastProcessedY = drag.currentY
     if (!changed) {
@@ -389,6 +480,9 @@ export function createShaping(camera, canvas, turntable, pottery) {
   }
 
   window.addEventListener('pointerdown', handleGlobalPointerDown, true)
+  if (SETTINGS.showDebugInfo) {
+    window.addEventListener('pointerdown', handleDiagnosticPointerDown, true)
+  }
   window.addEventListener('pointerup', handleGlobalPointerEnd, true)
   window.addEventListener('pointercancel', handleGlobalPointerEnd, true)
   window.addEventListener('blur', handleInteractionInterrupted)
@@ -401,6 +495,8 @@ export function createShaping(camera, canvas, turntable, pottery) {
   return {
     update,
     hitsClay,
+    getPointerHitDebugState,
+    getSideDebugState,
     getPressDebugState: () => drag && drag.mode === 'press'
       ? {
           planeHeight: drag.pressPlaneY0 - drag.pressDeltaEff,
