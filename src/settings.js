@@ -35,6 +35,9 @@ export const SETTINGS = Object.freeze({
   cameraMaxElevationDegrees: 65, // 相機仰角上限，避免俯視過高時操作平面垂直方向失準
   cameraSensitivityRadiansPerPixel: 0.005, // 每像素移動對應的視角弧度
   cameraFitBoundaryRatio: 0.5, // 相機取景時轉盤半徑的邊界比例(實驗值 0.5:以陶胚為主取景,轉盤邊緣可能被裁切;原值 1.2)
+  cameraZoomOutFitBoundaryRatio: 1.2, // 最遠取景的轉盤邊界比例
+  cameraZoomNearScale: 0.5, // 最近距離相對預設距離的比例
+  cameraZoomStepScale: 1.25, // 每按一次的距離倍率
   maxPixelRatio: 2, // 渲染器使用的像素比上限
   showDebugInfo: true, // 是否顯示除錯資訊
   fpsWindowSeconds: 10, // FPS 平均與最低值的統計時間窗

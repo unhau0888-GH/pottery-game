@@ -30,8 +30,30 @@ const resetButton = document.querySelector('#reset-button')
 
 if (resetButton) {
   resetButton.addEventListener('pointerdown', (event) => event.stopPropagation())
-  resetButton.addEventListener('click', () => pottery.reset())
+  resetButton.addEventListener('click', () => {
+    pottery.reset()
+    cameraControl.resetZoom()
+  })
 }
+
+// 建立獨立於除錯資訊的相機縮放按鈕。
+const zoomInButton = document.createElement('button')
+zoomInButton.id = 'zoom-in-button'
+zoomInButton.type = 'button'
+zoomInButton.textContent = '＋'
+zoomInButton.setAttribute('aria-label', '放大')
+zoomInButton.addEventListener('pointerdown', (event) => event.stopPropagation())
+zoomInButton.addEventListener('click', () => cameraControl.zoomIn())
+app.appendChild(zoomInButton)
+
+const zoomOutButton = document.createElement('button')
+zoomOutButton.id = 'zoom-out-button'
+zoomOutButton.type = 'button'
+zoomOutButton.textContent = '－'
+zoomOutButton.setAttribute('aria-label', '縮小')
+zoomOutButton.addEventListener('pointerdown', (event) => event.stopPropagation())
+zoomOutButton.addEventListener('click', () => cameraControl.zoomOut())
+app.appendChild(zoomOutButton)
 
 function resize() {
   resizeScene()
@@ -104,6 +126,15 @@ function animate(now) {
   }
   renderer.render(scene, camera)
 
+  // 每幀同步縮放上下限，只在按鈕停用狀態改變時更新 DOM。
+  const zoomState = cameraControl.getZoomState()
+  if (zoomInButton.disabled !== zoomState.atNearLimit) {
+    zoomInButton.disabled = zoomState.atNearLimit
+  }
+  if (zoomOutButton.disabled !== zoomState.atFarLimit) {
+    zoomOutButton.disabled = zoomState.atFarLimit
+  }
+
   fpsFrameCount += 1
   updateFpsSummary(now)
 
@@ -114,6 +145,7 @@ function animate(now) {
       `三角面 ${pottery.triangleCount}`,
       `方位 ${Math.round(cameraState.azimuthDegrees)}°`,
       `仰角 ${Math.round(cameraState.elevationDegrees)}°`,
+      `距離 ${cameraState.distance.toFixed(2)}`,
       `手指 ${cameraState.fingerCount}`,
       `高度 ${pottery.getHeight().toFixed(2)}`,
       `體積 ${pottery.getVolume().toFixed(4)}`,

@@ -8,6 +8,9 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
   let azimuth = 0
   let elevation = THREE.MathUtils.degToRad(SETTINGS.cameraInitialElevationDegrees)
   let distance = 0
+  let defaultDistance = 0
+  let farDistanceScale = 1
+  let distanceScale = 1
   let touchMidpoint = null
   let activeMousePointerId = null
   let mousePosition = null
@@ -23,7 +26,7 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
   }
 
   // 依畫面比例計算轉盤寬度與最高陶胚高度所需的距離，採兩者較遠值。
-  function calculateFitDistance(aspectRatio) {
+  function calculateFitDistance(aspectRatio, boundaryRatio) {
     const verticalHalfFov = THREE.MathUtils.degToRad(SETTINGS.cameraFieldOfView / 2)
     const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspectRatio)
     const fitElevation = THREE.MathUtils.degToRad(SETTINGS.cameraMinElevationDegrees)
@@ -44,7 +47,7 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
     }
 
     const wheelDistance = cylinderDistance(
-      SETTINGS.wheelRadius * SETTINGS.cameraFitBoundaryRatio,
+      SETTINGS.wheelRadius * boundaryRatio,
       0,
       SETTINGS.wheelThickness,
     )
@@ -57,8 +60,52 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
     return Math.max(wheelDistance, potteryDistance)
   }
 
+  // 以預設取景距離為基準，限制縮放比例並更新相機位置。
+  function setDistanceScale(nextScale) {
+    const nextDistanceScale = THREE.MathUtils.clamp(
+      nextScale,
+      SETTINGS.cameraZoomNearScale,
+      farDistanceScale,
+    )
+    if (nextDistanceScale === distanceScale) {
+      return
+    }
+
+    distanceScale = nextDistanceScale
+    distance = defaultDistance * distanceScale
+    applyCameraPosition()
+  }
+
+  function zoomIn() {
+    setDistanceScale(distanceScale / SETTINGS.cameraZoomStepScale)
+  }
+
+  function zoomOut() {
+    setDistanceScale(distanceScale * SETTINGS.cameraZoomStepScale)
+  }
+
+  function resetZoom() {
+    setDistanceScale(1)
+  }
+
+  // 畫面尺寸改變時重算上下限，保留縮放比例並夾在新範圍內。
   function resize(width = window.innerWidth, height = window.innerHeight) {
-    distance = calculateFitDistance(width / height)
+    const aspectRatio = width / height
+    defaultDistance = calculateFitDistance(
+      aspectRatio,
+      SETTINGS.cameraFitBoundaryRatio,
+    )
+    const farDistance = calculateFitDistance(
+      aspectRatio,
+      SETTINGS.cameraZoomOutFitBoundaryRatio,
+    )
+    farDistanceScale = farDistance / defaultDistance
+    distanceScale = THREE.MathUtils.clamp(
+      distanceScale,
+      SETTINGS.cameraZoomNearScale,
+      farDistanceScale,
+    )
+    distance = defaultDistance * distanceScale
     applyCameraPosition()
   }
 
@@ -175,6 +222,18 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
         azimuthDegrees: degrees,
         elevationDegrees: THREE.MathUtils.radToDeg(elevation),
         fingerCount: touchPointers.size,
+        distance,
+      }
+    },
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    getZoomState() {
+      // 提供按鈕判斷目前是否已到達縮放上下限。
+      return {
+        scale: distanceScale,
+        atNearLimit: distanceScale <= SETTINGS.cameraZoomNearScale,
+        atFarLimit: distanceScale >= farDistanceScale,
       }
     },
   }

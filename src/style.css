@@ -69,3 +69,37 @@ body,
   font-size: 14px;
   touch-action: none;
 }
+
+/* 縮放按鈕固定在左下方，避開手機瀏海與底部安全區。 */
+#zoom-in-button,
+#zoom-out-button {
+  position: fixed;
+  z-index: 2;
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(25 25 25 / 78%);
+  color: #fff;
+  font: inherit;
+  font-size: 24px;
+  touch-action: none;
+}
+
+#zoom-in-button {
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px);
+}
+
+#zoom-out-button {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+#zoom-in-button:disabled,
+#zoom-out-button:disabled {
+  opacity: 0.4;
+}
