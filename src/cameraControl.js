@@ -85,6 +85,20 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
     touchMidpoint = touchPointers.size === 2 ? midpoint() : null
   }
 
+  // 視窗失焦或切到背景時清除指標狀態，避免觸控 ID 殘留讓後續轉視角失靈。
+  function handleInteractionInterrupted() {
+    touchPointers.clear()
+    touchMidpoint = null
+    activeMousePointerId = null
+    mousePosition = null
+  }
+
+  function handleVisibilityChange() {
+    if (document.hidden) {
+      handleInteractionInterrupted()
+    }
+  }
+
   function handlePointerDown(event) {
     if (event.pointerType === 'touch') {
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -149,6 +163,8 @@ export function createCameraControl(camera, canvas, shouldIgnoreMouse = () => fa
   canvas.addEventListener('pointermove', handlePointerMove)
   canvas.addEventListener('pointerup', handlePointerEnd)
   canvas.addEventListener('pointercancel', handlePointerEnd)
+  window.addEventListener('blur', handleInteractionInterrupted)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   resize()
 
   return {
