@@ -9,6 +9,18 @@ export const SETTINGS = Object.freeze({
   fingertipContactRadius: 0.1, // 圓頭手指接觸半徑（世界長度）
   horizontalFaceNormalThreshold: 0.95, // 判定命中水平面的本地法線 y 分量門檻（無單位）
   compressionBinarySearchIterations: 30, // 下壓等寬半徑的二分搜尋次數
+  sideBulgeRatioSlow: 0.7, // 慢速內推時，被擠掉的土變外鼓的比例
+  sideBulgeRatioFast: 0.6, // 快速內推時的比例
+  sideBulgeSlowSpeed: 0.3, // 低於此速度視為慢（世界長度/秒）
+  sideBulgeFastSpeed: 2.0, // 高於此速度視為快（世界長度/秒）
+  sideBulgeSpeedSmoothing: 0.3, // 速度的指數平滑係數
+  sideBulgeMaxVerticalRatio: 0.5, // 上下移動超過側向移動的此倍數，視為同時上下移動
+  sideBulgeUpperShare: 0.9, // 外鼓土量中分給接觸區上方的比例
+  sideBulgeRange: 0.2, // 外鼓沿高度分佈的範圍（世界長度）
+  sideBulgeSearchIterations: 20, // 求振幅的二分搜尋次數
+  sideBulgeUpperPeakPosition: 0.5, // 上方外鼓高峰在範圍中的相對位置（0 到 1）
+  sideBulgeMaxRadiusScale: 1.7, // 外鼓後半徑上限相對按下處半徑的倍率
+  sideBulgeTopMargin: 0.08, // 外鼓在距離陶胚頂端此距離內逐漸縮小到 0（世界長度）
   shapingStartMovePixels: 4, // 開始塑形所需移動距離（像素）
   updateSampleCount: 30, // 更新耗時平均樣本數（次）
   wheelRadius: 1, // 轉盤半徑

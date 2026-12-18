@@ -172,6 +172,16 @@ function animate(now) {
         `d0 ${sideDebug.d0.toFixed(3)} · r0 ${sideDebug.r0.toFixed(3)} · lateral ${sideDebug.lateral.toFixed(3)} · fingerLateral ${sideDebug.fingerLateral.toFixed(3)} · fingerHeight ${sideDebug.fingerHeight.toFixed(3)} · 該高度半徑 ${sideDebug.radiusAtFingerHeight.toFixed(3)} · 本幀變形 ${sideDebug.changed} · started ${sideDebug.started}`,
       )
     }
+    const bulgeDebug = shaping.getBulgeDebugState()
+    if (bulgeDebug) {
+      debugLines.push(
+        `外鼓比例 ${(bulgeDebug.bulgeRatio * 100).toFixed(0)}%`,
+        `平滑速度 ${bulgeDebug.smoothedSpeed.toFixed(2)}`,
+        `本次抬高 Δh ${bulgeDebug.riseDeltaHeight.toFixed(3)}`,
+        `外鼓實際占比 ${(bulgeDebug.actualBulgeRatio * 100).toFixed(0)}%`,
+        `頂端半徑 ${bulgeDebug.topRadius.toFixed(3)}（按下時 ${bulgeDebug.topRadius0.toFixed(3)}）`,
+      )
+    }
     const pressDebug = shaping.getPressDebugState()
     if (pressDebug) {
       debugLines.push(

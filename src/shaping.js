@@ -16,6 +16,11 @@ export function createShaping(camera, canvas, turntable, pottery) {
   const compressedRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
   const compressedHeightsBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
   const resampledRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
+  const cutRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
+  const sideRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
+  const sideBulgeBaseRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
+  const sideBulgeWeightsBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
+  const sideRiseRadiiBuffer = new Float32Array(SETTINGS.claySideProfilePointCount)
   const profilePointCount = SETTINGS.claySideProfilePointCount + 2
   let drag = null
   let lastUpdateMilliseconds = 0
@@ -318,6 +323,11 @@ export function createShaping(camera, canvas, turntable, pottery) {
 
   // 側壁只向內壓；圓頭接觸範圍內的輪廓半徑不得超出探針邊界。
   function updateSidePush(planePosition) {
+    // 第一次處理側面推擠時，先記下尚未改變的杯口半徑。
+    if (drag.sideTopRadius0 === undefined) {
+      drag.sideTopRadius0 = pottery.getTopRadius()
+    }
+
     const fingerLateral = Math.max(
       SETTINGS.minClayRadius,
       drag.r0 + (planePosition.lateral - drag.d0),
@@ -327,8 +337,11 @@ export function createShaping(camera, canvas, turntable, pottery) {
     const currentRadii = pottery.getRadii()
     const contactRadius = SETTINGS.fingertipContactRadius
     let changed = false
+    const now = performance.now()
 
-    const nextRadii = currentRadii.map((radius, index) => {
+    // 保留原本的內推半徑計算，先寫入預先配置的緩衝區。
+    for (let index = 0; index < currentRadii.length; index += 1) {
+      const radius = currentRadii[index]
       const pointHeight = currentHeight * index / (currentRadii.length - 1)
       const dy = pointHeight - fingerHeight
       let bound = Infinity
@@ -342,13 +355,274 @@ export function createShaping(camera, canvas, turntable, pottery) {
         SETTINGS.maxClayRadius,
       )
       changed = changed || nextRadius < radius
-      return nextRadius
-    })
+      cutRadiiBuffer[index] = nextRadius
+    }
+
+    // 依實際處理過的兩次側向位置，取得平滑後的外鼓比例。
+    let bulgeRatio = (
+      SETTINGS.sideBulgeRatioSlow + SETTINGS.sideBulgeRatioFast
+    ) / 2
+    let smoothedSpeed = drag.sideSmoothedSpeed || 0
+    if (drag.sidePreviousLateral !== undefined) {
+      const dt = (now - drag.sidePreviousUpdateMilliseconds) / 1000
+      const lateralDelta = Math.abs(fingerLateral - drag.sidePreviousLateral)
+      const verticalDelta = Math.abs(fingerHeight - drag.sidePreviousFingerHeight)
+      const speed = dt > 0 ? lateralDelta / dt : 0
+      smoothedSpeed += (
+        speed - smoothedSpeed
+      ) * SETTINGS.sideBulgeSpeedSmoothing
+      const verticalMovementIsDominant = verticalDelta
+        > SETTINGS.sideBulgeMaxVerticalRatio * lateralDelta
+      if (verticalMovementIsDominant) {
+        bulgeRatio = 0
+      } else {
+        const speedRatio = THREE.MathUtils.clamp(
+          (smoothedSpeed - SETTINGS.sideBulgeSlowSpeed)
+            / (SETTINGS.sideBulgeFastSpeed - SETTINGS.sideBulgeSlowSpeed),
+          0,
+          1,
+        )
+        bulgeRatio = THREE.MathUtils.lerp(
+          SETTINGS.sideBulgeRatioSlow,
+          SETTINGS.sideBulgeRatioFast,
+          speedRatio,
+        )
+      }
+    }
+    drag.sideSmoothedSpeed = smoothedSpeed
+    drag.sideBulgeRatio = bulgeRatio
+    drag.sideActualBulgeRatio = 0
+    drag.sideRiseDeltaHeight = 0
+    drag.sidePreviousLateral = fingerLateral
+    drag.sidePreviousFingerHeight = fingerHeight
+    drag.sidePreviousUpdateMilliseconds = now
 
     if (changed) {
-      pottery.setRadii(nextRadii)
+      // 被削掉的土量係數先分成外鼓與剩餘土量。
+      const deltaK = pottery.calculateShapeFactor(currentRadii)
+        - pottery.calculateShapeFactor(cutRadiiBuffer)
+      const bulgeDeltaK = bulgeRatio * deltaK
+      for (let index = 0; index < sideRadiiBuffer.length; index += 1) {
+        sideRadiiBuffer[index] = cutRadiiBuffer[index]
+      }
+      const insertionHeight = Math.min(
+        fingerHeight + contactRadius,
+        currentHeight,
+      )
+      const upperAvailableRatio = THREE.MathUtils.clamp(
+        (currentHeight - SETTINGS.sideBulgeTopMargin - insertionHeight)
+          / SETTINGS.sideBulgeRange,
+        0,
+        1,
+      )
+      const lowerAvailableRatio = THREE.MathUtils.clamp(
+        (fingerHeight - contactRadius) / SETTINGS.sideBulgeRange,
+        0,
+        1,
+      )
+      applySideBulgeRegion(
+        SETTINGS.sideBulgeUpperShare * upperAvailableRatio * bulgeDeltaK,
+        insertionHeight,
+        contactRadius,
+        true,
+      )
+      applySideBulgeRegion(
+        (1 - SETTINGS.sideBulgeUpperShare)
+          * lowerAvailableRatio
+          * bulgeDeltaK,
+        fingerHeight,
+        contactRadius,
+        false,
+      )
+
+      // 記錄外鼓實際吸收的土量，供除錯列顯示。
+      const cutVolume = currentHeight * pottery.calculateShapeFactor(cutRadiiBuffer)
+      const bulgedVolume = currentHeight * pottery.calculateShapeFactor(sideRadiiBuffer)
+      const cutDeltaVolume = currentHeight * deltaK
+      drag.sideActualBulgeRatio = cutDeltaVolume > 0
+        ? (bulgedVolume - cutVolume) / cutDeltaVolume
+        : 0
+
+      // 剩餘土量以一小段等半徑圓柱插入上緣，將上半段整體抬高。
+      const missingVolume = pottery.getVolume()
+        - currentHeight * pottery.calculateShapeFactor(sideRadiiBuffer)
+      if (missingVolume <= 0) {
+        pottery.setRadii(sideRadiiBuffer)
+        return changed
+      }
+
+      const insertionRadius = Math.max(
+        SETTINGS.minClayRadius,
+        interpolateRadiusAtHeight(
+          sideRadiiBuffer,
+          currentHeight,
+          insertionHeight,
+        ),
+      )
+      const maximumRise = SETTINGS.maxClayHeight - currentHeight
+      const riseDeltaHeight = Math.min(
+        missingVolume / (Math.PI * insertionRadius ** 2),
+        maximumRise,
+      )
+      if (riseDeltaHeight <= 0) {
+        pottery.setRadii(sideRadiiBuffer)
+        return changed
+      }
+
+      const newHeight = currentHeight + riseDeltaHeight
+      for (let index = 0; index < sideRiseRadiiBuffer.length; index += 1) {
+        const targetHeight = newHeight * index / (sideRiseRadiiBuffer.length - 1)
+        let radius
+        if (targetHeight <= insertionHeight) {
+          radius = interpolateRadiusAtHeight(
+            sideRadiiBuffer,
+            currentHeight,
+            targetHeight,
+          )
+        } else if (targetHeight <= insertionHeight + riseDeltaHeight) {
+          radius = insertionRadius
+        } else {
+          radius = interpolateRadiusAtHeight(
+            sideRadiiBuffer,
+            currentHeight,
+            targetHeight - riseDeltaHeight,
+          )
+        }
+        sideRiseRadiiBuffer[index] = radius
+      }
+      drag.sideRiseDeltaHeight = riseDeltaHeight
+      pottery.setRadii(sideRiseRadiiBuffer)
     }
     return changed
+  }
+
+  // 在等距輪廓點之間依高度線性內插，供抬高前後重取樣共用。
+  function interpolateRadiusAtHeight(radii, profileHeight, targetHeight) {
+    const position = THREE.MathUtils.clamp(
+      targetHeight / profileHeight,
+      0,
+      1,
+    ) * (radii.length - 1)
+    const lowerIndex = Math.min(
+      Math.floor(position),
+      radii.length - 2,
+    )
+    const fraction = position - lowerIndex
+    return THREE.MathUtils.lerp(
+      radii[lowerIndex],
+      radii[lowerIndex + 1],
+      fraction,
+    )
+  }
+
+  // 在指定區域內求振幅，讓形狀係數增量接近目標土量。
+  function applySideBulgeRegion(targetDeltaK, regionStartHeight, contactRadius, isUpper) {
+    if (targetDeltaK <= 0) {
+      return
+    }
+
+    let pointCount = 0
+    const range = SETTINGS.sideBulgeRange
+    const lowerBoundary = isUpper
+      ? regionStartHeight
+      : regionStartHeight - contactRadius - range
+    const upperBoundary = isUpper
+      ? regionStartHeight + range
+      : regionStartHeight - contactRadius
+    const currentHeight = pottery.getHeight()
+
+    for (let index = 0; index < sideRadiiBuffer.length; index += 1) {
+      const pointHeight = currentHeight * index / (sideRadiiBuffer.length - 1)
+      let weight = 0
+      if (pointHeight >= lowerBoundary && pointHeight <= upperBoundary) {
+        if (isUpper) {
+          const position = (pointHeight - lowerBoundary) / range
+          weight = position <= SETTINGS.sideBulgeUpperPeakPosition
+            ? position / SETTINGS.sideBulgeUpperPeakPosition
+            : (1 - position)
+              / (1 - SETTINGS.sideBulgeUpperPeakPosition)
+        } else {
+          weight = (pointHeight - lowerBoundary) / range
+        }
+      }
+      if (isUpper) {
+        // 靠近頂端時用 smoothstep 平滑收尾，避免輪廓突然變寬。
+        const distanceRatio = THREE.MathUtils.clamp(
+          (currentHeight - pointHeight) / SETTINGS.sideBulgeTopMargin,
+          0,
+          1,
+        )
+        const taper = distanceRatio ** 2
+          * (3 - 2 * distanceRatio)
+        weight *= taper
+      }
+      if (isUpper && index === sideRadiiBuffer.length - 1) {
+        weight = 0
+      }
+      sideBulgeWeightsBuffer[index] = weight
+      if (weight > 0) {
+        pointCount += 1
+      }
+    }
+
+    if (pointCount === 0) {
+      return
+    }
+
+    // 保存區域加鼓前的半徑，二分搜尋時每次都從同一基準重新套用。
+    for (let index = 0; index < sideRadiiBuffer.length; index += 1) {
+      sideBulgeBaseRadiiBuffer[index] = sideRadiiBuffer[index]
+    }
+    const baseShapeFactor = pottery.calculateShapeFactor(
+      sideBulgeBaseRadiiBuffer,
+    )
+    const radiusLimit = Math.min(
+      SETTINGS.maxClayRadius,
+      SETTINGS.sideBulgeMaxRadiusScale * drag.r0,
+    )
+
+    function applyAmplitude(amplitude) {
+      for (let index = 0; index < sideRadiiBuffer.length; index += 1) {
+        const targetRadius = Math.min(
+          radiusLimit,
+          sideBulgeBaseRadiiBuffer[index]
+            + amplitude * sideBulgeWeightsBuffer[index],
+        )
+        sideRadiiBuffer[index] = Math.max(
+          sideBulgeBaseRadiiBuffer[index],
+          targetRadius,
+        )
+      }
+    }
+
+    applyAmplitude(radiusLimit)
+    let amplitude = radiusLimit
+    if (
+      pottery.calculateShapeFactor(sideRadiiBuffer) - baseShapeFactor
+      >= targetDeltaK
+    ) {
+      let lowerAmplitude = 0
+      let upperAmplitude = radiusLimit
+      for (
+        let iteration = 0;
+        iteration < SETTINGS.sideBulgeSearchIterations;
+        iteration += 1
+      ) {
+        const middleAmplitude = (lowerAmplitude + upperAmplitude) / 2
+        applyAmplitude(middleAmplitude)
+        const increment = pottery.calculateShapeFactor(sideRadiiBuffer)
+          - baseShapeFactor
+        if (increment < targetDeltaK) {
+          lowerAmplitude = middleAmplitude
+        } else {
+          upperAmplitude = middleAmplitude
+        }
+      }
+      amplitude = upperAmplitude
+    }
+
+    // 上限無法達成目標時，直接使用半徑上限，剩餘土量交給後面的抬高流程。
+    applyAmplitude(amplitude)
   }
 
   // 對命中的水平面以下逐薄片壓縮，並以體積守恆決定共同變寬半徑。
@@ -497,6 +771,17 @@ export function createShaping(camera, canvas, turntable, pottery) {
     hitsClay,
     getPointerHitDebugState,
     getSideDebugState,
+    getBulgeDebugState: () => drag && drag.mode === 'side'
+      ? {
+          bulgeRatio: drag.sideBulgeRatio
+            ?? (SETTINGS.sideBulgeRatioSlow + SETTINGS.sideBulgeRatioFast) / 2,
+          smoothedSpeed: drag.sideSmoothedSpeed ?? 0,
+          riseDeltaHeight: drag.sideRiseDeltaHeight ?? 0,
+          actualBulgeRatio: drag.sideActualBulgeRatio ?? 0,
+          topRadius: pottery.getTopRadius(),
+          topRadius0: drag.sideTopRadius0 ?? pottery.getTopRadius(),
+        }
+      : null,
     getPressDebugState: () => drag && drag.mode === 'press'
       ? {
           planeHeight: drag.pressPlaneY0 - drag.pressDeltaEff,
