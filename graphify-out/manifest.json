@@ -1,0 +1,122 @@
+{
+  ".github/workflows/deploy.yml": {
+    "mtime": 1796364972.2587569,
+    "seen": 1798510747.8706818,
+    "ast_hash": "ed28c9122faf2238e6cb4dc164c96f1c",
+    "semantic_hash": "ed28c9122faf2238e6cb4dc164c96f1c"
+  },
+  "experiments/1.1-recording/main.js": {
+    "mtime": 1796612566.7736132,
+    "seen": 1798510747.8706887,
+    "ast_hash": "bfe36d8fa5887f17a16bbde2c89e21fc",
+    "semantic_hash": "bfe36d8fa5887f17a16bbde2c89e21fc"
+  },
+  "experiments/1.1-recording/style.css": {
+    "mtime": 1796612394.598607,
+    "seen": 1798510747.8706923,
+    "ast_hash": "f65a69513feb64f2eeb42ac0b112e492",
+    "semantic_hash": "f65a69513feb64f2eeb42ac0b112e492"
+  },
+  "experiments/1.2-performance/main.js": {
+    "mtime": 1796618826.7665858,
+    "seen": 1798510747.8706944,
+    "ast_hash": "9402c9a16c7a9e715ad0a31f2d82cf47",
+    "semantic_hash": "9402c9a16c7a9e715ad0a31f2d82cf47"
+  },
+  "experiments/1.2-performance/style.css": {
+    "mtime": 1796617155.348965,
+    "seen": 1798510747.8706963,
+    "ast_hash": "1a811cec80cafdcf6739df5e8af999d0",
+    "semantic_hash": "1a811cec80cafdcf6739df5e8af999d0"
+  },
+  "package.json": {
+    "mtime": 1796355611.2099104,
+    "seen": 1798510747.8706977,
+    "ast_hash": "256afbcb60e49052111c476d208a4f16",
+    "semantic_hash": "256afbcb60e49052111c476d208a4f16"
+  },
+  "src/cameraControl.js": {
+    "mtime": 1797237375.6360643,
+    "seen": 1798510747.8706994,
+    "ast_hash": "22173ed5d670d8e9d84091f59c8ca483",
+    "semantic_hash": "22173ed5d670d8e9d84091f59c8ca483"
+  },
+  "src/main.js": {
+    "mtime": 1797825361.139597,
+    "seen": 1798510747.870701,
+    "ast_hash": "e55503fd58dc5ed4f9607795d304bae2",
+    "semantic_hash": "e55503fd58dc5ed4f9607795d304bae2"
+  },
+  "src/pottery.js": {
+    "mtime": 1797572479.6486397,
+    "seen": 1798510747.8707025,
+    "ast_hash": "995c7529f5b7093115f7fc63118cd80b",
+    "semantic_hash": "995c7529f5b7093115f7fc63118cd80b"
+  },
+  "src/scene.js": {
+    "mtime": 1796788117.3466923,
+    "seen": 1798510747.8707042,
+    "ast_hash": "ce87cc9cf5697bb8e045ea20b6a8659c",
+    "semantic_hash": "ce87cc9cf5697bb8e045ea20b6a8659c"
+  },
+  "src/settings.js": {
+    "mtime": 1797572479.6286404,
+    "seen": 1798510747.8707054,
+    "ast_hash": "adfecd7510d66feb27fba0307bfc233d",
+    "semantic_hash": "adfecd7510d66feb27fba0307bfc233d"
+  },
+  "src/shaping.js": {
+    "mtime": 1797825361.1186287,
+    "seen": 1798510747.8707073,
+    "ast_hash": "b46cedf6ed5a41828da984f3526111e4",
+    "semantic_hash": "b46cedf6ed5a41828da984f3526111e4"
+  },
+  "src/style.css": {
+    "mtime": 1797237375.6850667,
+    "seen": 1798510747.8707087,
+    "ast_hash": "800b98cb71ce5fa51a705c42c59a8ec6",
+    "semantic_hash": "800b98cb71ce5fa51a705c42c59a8ec6"
+  },
+  "vite.config.js": {
+    "mtime": 1796362990.369607,
+    "seen": 1798510747.8707104,
+    "ast_hash": "206eac4203c81d831dca4f3d5a09a6ef",
+    "semantic_hash": "206eac4203c81d831dca4f3d5a09a6ef"
+  },
+  ".github/copilot-instructions.md": {
+    "mtime": 1798510265.7967951,
+    "seen": 1798510747.8707118,
+    "ast_hash": "9b0b97035955a4cd8a42136e95844934",
+    "semantic_hash": "9b0b97035955a4cd8a42136e95844934"
+  },
+  "docs/\u6280\u8853\u9078\u578b\u6c7a\u7b56\u7d00\u9304.md": {
+    "mtime": 1797403974.4701824,
+    "seen": 1798510747.8707142,
+    "ast_hash": "01c3a8d8d4006cf4dfbda926db68aca8",
+    "semantic_hash": "01c3a8d8d4006cf4dfbda926db68aca8"
+  },
+  "docs/\u898f\u683c\u66f8.md": {
+    "mtime": 1798438913.4281614,
+    "seen": 1798510747.8707159,
+    "ast_hash": "4cadc65ea4a4bfe6953940de1a182894",
+    "semantic_hash": "4cadc65ea4a4bfe6953940de1a182894"
+  },
+  "docs/\u958b\u767c\u4efb\u52d9\u8868.md": {
+    "mtime": 1797906721.2905447,
+    "seen": 1798510747.8707173,
+    "ast_hash": "bea6fd283bcbf370e00cd06fbfbef7a7",
+    "semantic_hash": "bea6fd283bcbf370e00cd06fbfbef7a7"
+  },
+  "index.html": {
+    "mtime": 1796788126.637005,
+    "seen": 1798510747.8707187,
+    "ast_hash": "32ea9dc6bda304ed78b4b660d1eabbdd",
+    "semantic_hash": "32ea9dc6bda304ed78b4b660d1eabbdd"
+  },
+  "public/favicon.svg": {
+    "mtime": 1796355061.867569,
+    "seen": 1798510747.8707206,
+    "ast_hash": "098c888910dd3b64d291f1f0dc9e7033",
+    "semantic_hash": "098c888910dd3b64d291f1f0dc9e7033"
+  }
+}
